@@ -17,6 +17,8 @@ services:
   ollama:
     image: ollama/ollama:0.6.5
     restart: unless-stopped
+    environment:
+      OLLAMA_KEEP_ALIVE: ${OLLAMA_KEEP_ALIVE:-24h}
     volumes:
       - ollama_data:/root/.ollama
     healthcheck:
@@ -36,7 +38,7 @@ services:
     command:
       - "sh"
       - "-c"
-      - "curl -sf http://ollama:11434/api/pull -d '{\"name\":\"${EMBEDDING_MODEL:-bge-m3}\",\"stream\":false}' && echo 'bge-m3 ready'"
+      - "curl -sf http://ollama:11434/api/pull -d '{\"name\":\"${EMBEDDING_MODEL:-bge-m3}\",\"stream\":false}' && curl -sf http://ollama:11434/api/embed -d '{\"model\":\"${EMBEDDING_MODEL:-bge-m3}\",\"input\":\"warmup\"}' > /dev/null && echo 'bge-m3 warm'"
     networks:
       - chatbot_net
 
