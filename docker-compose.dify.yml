@@ -1,0 +1,31 @@
+# Opsiyonel Dify Community Edition Güvenlik Sıkılaştırma Override Dosyası
+# Resmi Dify deposundaki docker/ klasörü içine kopyalanıp
+# `docker compose -f docker-compose.yaml -f docker-compose.dify.yml up -d` ile kullanılır.
+# Ayrıntılar: BRD v2.0 Bölüm 6.2
+
+services:
+  plugin_daemon:
+    ports: !override
+      - "127.0.0.1:5003:5003"
+
+  weaviate:
+    environment:
+      AUTHENTICATION_ANONYMOUS_ACCESS_ENABLED: "false"
+
+  ollama:
+    image: ollama/ollama:0.6.5
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+
+  semantic_cache_redis:
+    image: redis/redis-stack-server:7.4.0-v3
+    restart: unless-stopped
+    environment:
+      REDIS_ARGS: "--requirepass ${SEMANTIC_REDIS_PASSWORD} --maxmemory 1gb --maxmemory-policy allkeys-lru"
+    volumes:
+      - semantic_redis_data:/data
+
+volumes:
+  ollama_data:
+  semantic_redis_data:

@@ -1,0 +1,37 @@
+[
+  {
+    "id": "tr_return",
+    "category": "faq",
+    "keywords": ["iade", "geri", "değişim", "iade süresi", "kaç gün", "cayma"],
+    "question": "İade süresi kaç gün ve iade koşulları nelerdir?",
+    "answer": "Teslimat tarihinden itibaren 14 gün içinde kullanılmamış, etiketi çıkarılmamış ve orijinal ambalajındaki ürünleri ücretsiz olarak iade edebilirsiniz. İade kargo kodunu sipariş detayından oluşturabilirsiniz; ürün depomuza ulaştıktan sonra 3 iş günü içinde ücret iadesi kartınıza yansır."
+  },
+  {
+    "id": "tr_shipping",
+    "category": "faq",
+    "keywords": ["kargo", "teslimat", "ne zaman gelir", "ücretsiz kargo", "kaç günde"],
+    "question": "Kargo süresi ne kadar ve kargo ücreti var mı?",
+    "answer": "Saat 15:00'e kadar verilen siparişler aynı gün kargoya teslim edilir. Teslimat büyükşehirlere 1–2 iş günü, diğer illere 2–4 iş günü sürer. 1.500 TL ve üzeri alışverişlerde kargo ücretsizdir; altındaki siparişlerde kargo ücreti 79 TL'dir."
+  },
+  {
+    "id": "tr_payment",
+    "category": "faq",
+    "keywords": ["ödeme", "taksit", "kapıda", "kart", "havale", "kredi kartı"],
+    "question": "Hangi ödeme yöntemlerini kabul ediyorsunuz?",
+    "answer": "Kredi kartı (peşin veya 6 taksite kadar), banka kartı ve EFT/Havale ile ödeme yapabilirsiniz. Kapıda ödeme seçeneğimiz şu an bulunmamaktadır. Tüm kart işlemleri 3D Secure ile korunur."
+  },
+  {
+    "id": "tr_size",
+    "category": "faq",
+    "keywords": ["beden", "numara", "kalıp", "ölçü", "dar mı", "geniş mi"],
+    "question": "Ayakkabı kalıpları nasıl, hangi numarayı seçmeliyim?",
+    "answer": "Spor ayakkabı modellerimiz standart kalıptır; günlük giydiğiniz numarayı seçebilirsiniz. Taraklı ayak yapısına sahipseniz yarım veya bir numara büyük tercih etmenizi öneririz. Beden uymazsa 14 gün içinde ücretsiz değişim yapabilirsiniz."
+  },
+  {
+    "id": "tr_warranty",
+    "category": "faq",
+    "keywords": ["garanti", "arıza", "yırtılma", "açılma", "kusurlu"],
+    "question": "Ürünlerin garantisi var mı?",
+    "answer": "Tüm spor ayakkabı ve ekipman ürünlerimiz üretim hatalarına karşı 6 ay mağaza garantisi kapsamındadır. İnceleme için ürünü faturasıyla birlikte ücretsiz kargo koduyla gönderebilirsiniz."
+  }
+]

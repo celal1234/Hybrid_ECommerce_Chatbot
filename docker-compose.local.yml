@@ -1,0 +1,9 @@
+# Yerelde (localhost:8080) test icin override:
+# docker compose -f docker-compose.yml -f docker-compose.local.yml up -d --build
+services:
+  web:
+    ports:
+      - "8080:80"
+  gateway:
+    ports:
+      - "127.0.0.1:8000:8000"

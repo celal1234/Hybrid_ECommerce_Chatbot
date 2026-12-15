@@ -1,0 +1,112 @@
+services:
+  semantic_cache_redis:
+    image: redis/redis-stack-server:7.4.0-v3
+    restart: unless-stopped
+    environment:
+      REDIS_ARGS: "--requirepass ${SEMANTIC_REDIS_PASSWORD:-demo_local_redis_pass_2026} --maxmemory 512mb --maxmemory-policy allkeys-lru"
+    volumes:
+      - semantic_redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli -a ${SEMANTIC_REDIS_PASSWORD:-demo_local_redis_pass_2026} ping | grep PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+    networks:
+      - chatbot_net
+
+  ollama:
+    image: ollama/ollama:0.6.5
+    restart: unless-stopped
+    volumes:
+      - ollama_data:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+    networks:
+      - chatbot_net
+
+  ollama_init:
+    image: curlimages/curl:8.11.1
+    restart: "no"
+    depends_on:
+      ollama:
+        condition: service_healthy
+    command:
+      - "sh"
+      - "-c"
+      - "curl -sf http://ollama:11434/api/pull -d '{\"name\":\"${EMBEDDING_MODEL:-bge-m3}\",\"stream\":false}' && echo 'bge-m3 ready'"
+    networks:
+      - chatbot_net
+
+  gateway:
+    build:
+      context: ./gateway
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash-lite}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      ORCHESTRATOR: ${ORCHESTRATOR:-builtin}
+      DIFY_API_URL: ${DIFY_API_URL:-http://api:5001/v1}
+      DIFY_API_KEY: ${DIFY_API_KEY:-}
+      SEMANTIC_REDIS_HOST: semantic_cache_redis
+      SEMANTIC_REDIS_PORT: "6379"
+      SEMANTIC_REDIS_PASSWORD: ${SEMANTIC_REDIS_PASSWORD:-demo_local_redis_pass_2026}
+      OLLAMA_BASE_URL: http://ollama:11434
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-bge-m3}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1024}
+      EMBEDDING_TIMEOUT_SEC: ${EMBEDDING_TIMEOUT_SEC:-5.0}
+      SEMANTIC_DISTANCE_THRESHOLD: ${SEMANTIC_DISTANCE_THRESHOLD:-0.14}
+      SEMANTIC_VERIFY_LOOSE_THRESHOLD: ${SEMANTIC_VERIFY_LOOSE_THRESHOLD:-0.32}
+      ENABLE_LLM_CACHE_VERIFIER: ${ENABLE_LLM_CACHE_VERIFIER:-false}
+      SHADOW_MODE: ${SHADOW_MODE:-false}
+      TTL_FAQ_SEC: ${TTL_FAQ_SEC:-86400}
+      TTL_PRODUCT_SEC: ${TTL_PRODUCT_SEC:-7200}
+      TTL_LIVE_SEC: ${TTL_LIVE_SEC:-300}
+      INVALIDATE_WEBHOOK_TOKEN: ${INVALIDATE_WEBHOOK_TOKEN:-demo_invalidate_token}
+      CACHE_VERSION: ${CACHE_VERSION:-v1}
+    depends_on:
+      semantic_cache_redis:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    expose:
+      - "8000"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=2)\""]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - chatbot_net
+
+  web:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+    expose:
+      - "80"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/healthz > /dev/null || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - chatbot_net
+
+volumes:
+  semantic_redis_data:
+  ollama_data:
+
+networks:
+  chatbot_net:
+    driver: bridge

@@ -1,0 +1,47 @@
+{
+  "ORD-1001": {
+    "order_id": "ORD-1001",
+    "status_tr": "Kargoda (Dağıtıma Çıktı)",
+    "status_ru": "В доставке (передан курьеру)",
+    "carrier": "Yurtiçi Kargo",
+    "tracking_no": "YK-88429104",
+    "eta_tr": "Bugün 18:00'e kadar",
+    "eta_ru": "Сегодня до 18:00",
+    "total_try": 2890,
+    "items": [
+      {
+        "sku": "SKU-RUN-01",
+        "name_tr": "AeroStride Pro Koşu Ayakkabısı (42)",
+        "name_ru": "Кроссовки для бега AeroStride Pro (42)",
+        "qty": 1,
+        "price_try": 2890
+      }
+    ]
+  },
+  "ORD-1002": {
+    "order_id": "ORD-1002",
+    "status_tr": "Hazırlanıyor (Depoda)",
+    "status_ru": "Собирается на складе",
+    "carrier": "Aras Kargo",
+    "tracking_no": "Hazırlanıyor",
+    "eta_tr": "Yarın kargoya verilecek",
+    "eta_ru": "Отправка завтра",
+    "total_try": 3080,
+    "items": [
+      {
+        "sku": "SKU-JACKET-04",
+        "name_tr": "StormShield Hafif Koşu Rüzgarlığı (L)",
+        "name_ru": "Легкая беговая ветровка StormShield (L)",
+        "qty": 1,
+        "price_try": 1790
+      },
+      {
+        "sku": "SKU-BAG-05",
+        "name_tr": "FlexPack 28L Spor Sırt Çantası",
+        "name_ru": "Спортивный рюкзак FlexPack 28L",
+        "qty": 1,
+        "price_try": 1290
+      }
+    ]
+  }
+}

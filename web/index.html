@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TR/RU Hibrit E-Ticaret Chatbot — Canlı Demo</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">SC</div>
+      <div>
+        <h1>Çok Dilli (TR/RU) Hibrit E-Ticaret Chatbot</h1>
+        <p>CPU-Only Self-Hosted • İzole Redis Stack • bge-m3 • İlk Tur Semantik Cache</p>
+      </div>
+    </div>
+    <div class="health-badges" id="healthBadges">
+      <span class="badge muted">Redis Stack: ...</span>
+      <span class="badge muted">Ollama bge-m3: ...</span>
+      <span class="badge muted">LLM: ...</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Sol: Müşteri Sohbeti -->
+    <section class="panel chat-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Müşteri Sohbet Arayüzü</h2>
+          <span class="sub" id="turnIndicator">Aktif Tur: 1 (İlk tur — önbelleğe uygun)</span>
+        </div>
+        <button class="btn secondary" id="resetChatBtn" title="Turu 1'e sıfırla">Yeni Sohbet (Tur 1)</button>
+      </div>
+
+      <div class="quick-prompts">
+        <span class="qp-label">Hazır Demo Senaryoları:</span>
+        <button class="chip" data-reset="1" data-msg="İade süresi kaç gün?">TR SSS (İlk Soruş → MISS)</button>
+        <button class="chip" data-reset="1" data-msg="Ürün iadesini kaç gün içinde yapabilirim?">TR Eş Anlamlı (→ SEMANTIC_HIT)</button>
+        <button class="chip" data-reset="1" data-msg="Какой срок возврата товара?">RU SSS (İlk Soruş)</button>
+        <button class="chip" data-reset="1" data-msg="В течение скольких дней можно вернуть покупку?">RU Eş Anlamlı (→ SEMANTIC_HIT)</button>
+        <button class="chip" data-reset="1" data-msg="Koşu ayakkabısı önerir misin?">TR Ürün Kartları</button>
+        <button class="chip" data-reset="1" data-msg="Кроссовки для бега">RU Ürün Kartları</button>
+        <button class="chip" data-reset="1" data-msg="ORD-1001 siparişim nerede?">Sipariş (BYPASS + Kart)</button>
+        <button class="chip" data-reset="0" data-msg="Bunun 42 numarası var mı?">2. Tur Takip (BYPASS_MULTI_TURN)</button>
+      </div>
+
+      <div class="messages" id="messages">
+        <div class="msg bot">
+          <div class="bubble">
+            Merhaba! / Здравствуйте!<br />
+            Türkçe veya Rusça soru sorabilirsiniz. Yukarıdaki hazır senaryolarla <strong>Exact Hit</strong>, <strong>bge-m3 Semantic Hit</strong>, <strong>Çok Turlu Bypass</strong> ve <strong>Deterministik JSON Kart</strong> davranışlarını canlı test edebilirsiniz.
+          </div>
+        </div>
+      </div>
+
+      <form class="composer" id="chatForm">
+        <input
+          type="text"
+          id="chatInput"
+          placeholder="Türkçe veya Rusça yazın... (ör. İade süresi kaç gün? / Кроссовки для бега)"
+          autocomplete="off"
+          required
+        />
+        <button type="submit" class="btn primary" id="sendBtn">Gönder</button>
+      </form>
+    </section>
+
+    <!-- Sağ: Canlı Mühendislik ve Maliyet Paneli -->
+    <aside class="panel ops-panel">
+      <div class="panel-header">
+        <h2>Canlı Mühendislik Paneli</h2>
+        <button class="btn ghost" id="refreshMetricsBtn">Yenile</button>
+      </div>
+
+      <div class="card">
+        <h3>Son İstek Telemetrisi</h3>
+        <div class="kv-grid" id="lastMeta">
+          <div class="kv"><span>Cache Durumu</span><strong id="mStatus">—</strong></div>
+          <div class="kv"><span>Tespit Edilen Dil</span><strong id="mLang">—</strong></div>
+          <div class="kv"><span>Yanıt Süresi</span><strong id="mLatency">—</strong></div>
+          <div class="kv"><span>Kosinüs Mesafesi</span><strong id="mDist">—</strong></div>
+          <div class="kv"><span>Sağlayıcı</span><strong id="mProvider">—</strong></div>
+          <div class="kv"><span>PII Maskeleme</span><strong id="mPii">—</strong></div>
+        </div>
+        <div class="matched-box" id="mMatched" hidden></div>
+      </div>
+
+      <div class="card">
+        <h3>Maliyet Kalkanı İstatistikleri</h3>
+        <div class="stats-grid">
+          <div class="stat"><strong id="sHitRate">0%</strong><span>Cache Hit</span></div>
+          <div class="stat"><strong id="sTotal">0</strong><span>Toplam</span></div>
+          <div class="stat"><strong id="sExact">0</strong><span>Exact Hit</span></div>
+          <div class="stat"><strong id="sSem">0</strong><span>Semantic Hit</span></div>
+          <div class="stat"><strong id="sMiss">0</strong><span>Miss</span></div>
+          <div class="stat"><strong id="sBypass">0</strong><span>Bypass</span></div>
+        </div>
+        <p class="small-note" id="sLatencyAvg">Ort. Hit: 0 ms | Ort. Miss: 0 ms | Redis Kayıt: 0</p>
+      </div>
+
+      <div class="card">
+        <h3>Canlı Kontroller & Webhook Testi</h3>
+        <label class="toggle-row">
+          <input type="checkbox" id="shadowToggle" />
+          <span><strong>Gölge Modu (Shadow Mode)</strong> — aday skoru logla ama canlı yanıt dön</span>
+        </label>
+
+        <div class="action-stack">
+          <button class="btn warn" id="priceWebhookBtn">
+            Fiyat Güncelle (SKU-RUN-01 +100 TL) & Webhook Temizle
+          </button>
+          <button class="btn danger" id="clearCacheBtn">
+            POST /api/cache/invalidate (Tüm Önbelleği Temizle)
+          </button>
+        </div>
+        <div class="toast" id="opsToast" hidden></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
