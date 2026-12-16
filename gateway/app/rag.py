@@ -57,15 +57,17 @@ async def run_orchestrator(
             provider="store:live-api",
         )
 
-    # Opsiyonel Dify Chatflow köprüsü
+    # Opsiyonel Dify Chatflow köprüsü (ürün eşleşirse deterministik JSON kartları da ekler)
     if settings.orchestrator == "dify" and settings.dify_api_key:
-        dify_ans = await _call_dify(masked_message, lang)
+        matched_products = store.search_products(raw_message, lang, limit=3)
+        cards = store.format_product_cards(matched_products, lang) if matched_products else []
+        dify_ans = await _call_dify(masked_message)
         if dify_ans:
             return OrchestratorResult(
                 answer=dify_ans,
-                cards=[],
-                intent="general",
-                cache_category="faq",
+                cards=cards,
+                intent="product" if cards else "faq",
+                cache_category="product" if cards else "faq",
                 provider="dify:chatflow",
             )
 
@@ -144,17 +146,20 @@ async def run_orchestrator(
     )
 
 
-async def _call_dify(query: str, lang: str) -> str | None:
+async def _call_dify(query: str) -> str | None:
+    base = settings.dify_api_url.rstrip("/")
+    if not base.endswith("/v1"):
+        base = f"{base}/v1"
     try:
-        async with httpx.AsyncClient(timeout=httpx.Timeout(15.0)) as client:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(25.0)) as client:
             resp = await client.post(
-                f"{settings.dify_api_url.rstrip('/')}/chat-messages",
+                f"{base}/chat-messages",
                 headers={"Authorization": f"Bearer {settings.dify_api_key}"},
                 json={
-                    "inputs": {"language": lang},
+                    "inputs": {},
                     "query": query,
                     "response_mode": "blocking",
-                    "user": "demo-user",
+                    "user": "demo-chatbot-web",
                 },
             )
             if resp.status_code == 200:

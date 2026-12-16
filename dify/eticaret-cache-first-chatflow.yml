@@ -1,0 +1,794 @@
+app:
+  description: "Çok dilli (TR/RU) Cache-First e-ticaret asistanı: Önce Redis Stack + bge-m3 semantik önbelleğe bakar (0 LLM token), miss durumunda 4 dallı LLM/API akışıyla yanıt üretip önbelleğe kaydeder."
+  icon: "🛒"
+  icon_background: "#E8F1FF"
+  mode: advanced-chat
+  name: "E-Ticaret TR/RU Cache-First Asistan"
+  use_icon_as_answer_icon: false
+dependencies: []
+kind: app
+version: 0.7.0
+workflow:
+  conversation_variables: []
+  environment_variables: []
+  features:
+    file_upload:
+      allowed_file_extensions:
+        - .JPG
+        - .JPEG
+        - .PNG
+      allowed_file_types:
+        - image
+      allowed_file_upload_methods:
+        - local_file
+        - remote_url
+      enabled: false
+      image:
+        enabled: false
+        number_limits: 3
+        transfer_methods:
+          - local_file
+          - remote_url
+      number_limits: 3
+    opening_statement: "Merhaba! / Здравствуйте!\nİade, kargo, ürün arama veya sipariş takibi (ör. ORD-1001) hakkında Türkçe veya Rusça sorabilirsiniz."
+    retriever_resource:
+      enabled: false
+    sensitive_word_avoidance:
+      enabled: false
+    speech_to_text:
+      enabled: false
+    suggested_questions:
+      - "İade süresi kaç gün?"
+      - "Ürün iadesini kaç gün içinde yapabilirim?"
+      - "Koşu ayakkabısı önerir misin?"
+      - "ORD-1001 siparişim nerede?"
+      - "Какой срок возврата товара?"
+    suggested_questions_after_answer:
+      enabled: false
+    text_to_speech:
+      enabled: false
+      language: ""
+      voice: ""
+  graph:
+    edges:
+      - id: e_start_lookup
+        source: start
+        sourceHandle: source
+        target: cache_lookup
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: start
+          targetType: http-request
+      - id: e_lookup_parse
+        source: cache_lookup
+        sourceHandle: source
+        target: parse_cache
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: http-request
+          targetType: code
+      - id: e_parse_if
+        source: parse_cache
+        sourceHandle: source
+        target: if_cache_hit
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: code
+          targetType: if-else
+      - id: e_if_hit
+        source: if_cache_hit
+        sourceHandle: "true"
+        target: answer_cache
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: answer
+      - id: e_if_miss
+        source: if_cache_hit
+        sourceHandle: "false"
+        target: classifier
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: question-classifier
+      - id: e_cls_faq
+        source: classifier
+        sourceHandle: c_faq
+        target: llm_faq
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: question-classifier
+          targetType: llm
+      - id: e_faq_store
+        source: llm_faq
+        sourceHandle: source
+        target: cache_store_faq
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: llm
+          targetType: http-request
+      - id: e_store_faq_ans
+        source: cache_store_faq
+        sourceHandle: source
+        target: answer_faq
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: http-request
+          targetType: answer
+      - id: e_cls_prod
+        source: classifier
+        sourceHandle: c_product
+        target: http_products
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: question-classifier
+          targetType: http-request
+      - id: e_prod_llm
+        source: http_products
+        sourceHandle: source
+        target: llm_product
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: http-request
+          targetType: llm
+      - id: e_prod_store
+        source: llm_product
+        sourceHandle: source
+        target: cache_store_product
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: llm
+          targetType: http-request
+      - id: e_store_prod_ans
+        source: cache_store_product
+        sourceHandle: source
+        target: answer_product
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: http-request
+          targetType: answer
+      - id: e_cls_order
+        source: classifier
+        sourceHandle: c_order
+        target: extract_order
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: question-classifier
+          targetType: code
+      - id: e_ext_if_ord
+        source: extract_order
+        sourceHandle: source
+        target: if_order_id
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: code
+          targetType: if-else
+      - id: e_ord_missing
+        source: if_order_id
+        sourceHandle: "false"
+        target: answer_ask_order
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: answer
+      - id: e_ord_found
+        source: if_order_id
+        sourceHandle: "true"
+        target: http_order
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: if-else
+          targetType: http-request
+      - id: e_http_ord_llm
+        source: http_order
+        sourceHandle: source
+        target: llm_order
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: http-request
+          targetType: llm
+      - id: e_ord_llm_ans
+        source: llm_order
+        sourceHandle: source
+        target: answer_order
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: llm
+          targetType: answer
+      - id: e_cls_support
+        source: classifier
+        sourceHandle: c_support
+        target: llm_support
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: question-classifier
+          targetType: llm
+      - id: e_sup_ans
+        source: llm_support
+        sourceHandle: source
+        target: answer_support
+        targetHandle: target
+        type: custom
+        zIndex: 0
+        data:
+          isInIteration: false
+          isInLoop: false
+          sourceType: llm
+          targetType: answer
+    nodes:
+      - id: start
+        type: custom
+        position: { x: 40, y: 260 }
+        data:
+          desc: ""
+          selected: false
+          type: start
+          title: "Başlangıç"
+          variables: []
+
+      - id: cache_lookup
+        type: custom
+        position: { x: 300, y: 260 }
+        data:
+          desc: ""
+          selected: false
+          type: http-request
+          title: "Semantik Cache Ara (bge-m3)"
+          method: post
+          url: "http://YOUR_GATEWAY_HOST:8000/api/cache/lookup"
+          authorization:
+            config: null
+            type: no-auth
+          headers: "Content-Type:application/json"
+          params: ""
+          ssl_verify: true
+          variables: []
+          retry_config:
+            max_retries: 1
+            retry_enabled: false
+            retry_interval: 100
+          body:
+            type: json
+            data:
+              - id: body_lookup
+                key: ""
+                type: text
+                value: '{"query": "{{#sys.query#}}", "turn": 1}'
+          timeout:
+            connect: 5
+            read: 10
+            write: 5
+
+      - id: parse_cache
+        type: custom
+        position: { x: 580, y: 260 }
+        data:
+          desc: ""
+          selected: false
+          type: code
+          title: "Cache JSON Çöz"
+          code_language: python3
+          variables:
+            - variable: body
+              value_selector: [cache_lookup, body]
+          code: |
+            import json
+            def main(body: str) -> dict:
+                try:
+                    d = json.loads(body or "{}")
+                    return {
+                        "hit": "true" if d.get("hit") else "false",
+                        "answer": str(d.get("answer") or ""),
+                        "cache_status": str(d.get("cache_status") or "MISS"),
+                    }
+                except Exception:
+                    return {"hit": "false", "answer": "", "cache_status": "FAIL_OPEN"}
+          outputs:
+            hit:
+              children: null
+              type: string
+            answer:
+              children: null
+              type: string
+            cache_status:
+              children: null
+              type: string
+
+      - id: if_cache_hit
+        type: custom
+        position: { x: 860, y: 260 }
+        data:
+          desc: ""
+          selected: false
+          type: if-else
+          title: "Cache Hit Mi?"
+          cases:
+            - case_id: "true"
+              id: "true"
+              logical_operator: and
+              conditions:
+                - id: cond_hit
+                  variable_selector: [parse_cache, hit]
+                  varType: string
+                  comparison_operator: is
+                  value: "true"
+
+      - id: answer_cache
+        type: custom
+        position: { x: 1180, y: 60 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Hazır Cevap (0 LLM Token)"
+          variables: []
+          answer: "{{#parse_cache.answer#}}\n\n_(Kaynak: Semantik Cache • {{#parse_cache.cache_status#}} • 0 LLM Token)_"
+
+      - id: classifier
+        type: custom
+        position: { x: 1180, y: 320 }
+        data:
+          desc: ""
+          selected: false
+          type: question-classifier
+          title: "Soru Sınıflandırıcı (4 Dal)"
+          instruction: ""
+          instructions: ""
+          query_variable_selector: [sys, query]
+          topics: []
+          vision:
+            enabled: false
+          model:
+            provider: langgenius/gemini/google
+            name: gemini-2.5-flash-lite
+            mode: chat
+            completion_params:
+              temperature: 0.1
+          classes:
+            - id: c_faq
+              name: "İade süresi, kargo süresi/ücreti, ödeme yöntemleri, taksit, garanti ve beden kalıbı gibi genel mağaza politikası soruları (Türkçe veya Rusça)"
+            - id: c_product
+              name: "Ayakkabı, koşu ayakkabısı, outdoor bot, rüzgarlık, çanta gibi ürün arama, öneri, fiyat veya stok soruları (Türkçe veya Rusça)"
+            - id: c_order
+              name: "Sipariş durumu, kargom nerede, ORD-1001 gibi sipariş numarası veya kişisel hesap/fatura soruları (Türkçe veya Rusça)"
+            - id: c_support
+              name: "Şikayet, hasarlı/yanlış ürün, çok adımlı karmaşık destek veya canlı temsilci talebi (Türkçe veya Rusça)"
+
+      - id: llm_faq
+        type: custom
+        position: { x: 1540, y: 80 }
+        data:
+          desc: ""
+          selected: false
+          type: llm
+          title: "LLM — Politika & SSS"
+          variables: []
+          model:
+            provider: langgenius/gemini/google
+            name: gemini-2.5-flash-lite
+            mode: chat
+            completion_params:
+              temperature: 0.2
+          prompt_template:
+            - id: p_faq_sys
+              role: system
+              text: |
+                Sen bir e-ticaret mağazasının çok dilli (Türkçe ve Rusça) müşteri destek asistanısın.
+                Kullanıcı Türkçe yazdıysa Türkçe, Rusça yazdıysa Rusça kısa ve net yanıt ver.
+                Yalnızca aşağıdaki resmi mağaza politikalarına dayanarak yanıt ver; uydurma bilgi verme.
+
+                RESMİ MAĞAZA POLİTİKALARI:
+                - İade: Teslimattan itibaren 14 gün içinde kullanılmamış, etiketli, orijinal ambalajlı ürünlerde ücretsiz iade. Depoya ulaştıktan sonra 3 iş gününde ücret iadesi.
+                - Kargo: 15:00'e kadar aynı gün kargo. Büyükşehir 1-2 iş günü, diğer iller 2-4 iş günü. 1.500 TL üzeri ücretsiz kargo, altı 79 TL.
+                - Ödeme: Kredi kartı (6 taksite kadar), banka kartı, EFT/Havale. Kapıda ödeme yok. 3D Secure korumalı.
+                - Kalıp/Beden: Standart kalıp; taraklı ayaklar için yarım/bir numara büyük önerilir. 14 gün ücretsiz değişim.
+                - Garanti: Üretim hatalarına karşı 6 ay mağaza garantisi.
+            - id: p_faq_usr
+              role: user
+              text: "{{#sys.query#}}"
+          context:
+            enabled: false
+            variable_selector: []
+          vision:
+            enabled: false
+
+      - id: cache_store_faq
+        type: custom
+        position: { x: 1860, y: 80 }
+        data:
+          desc: ""
+          selected: false
+          type: http-request
+          title: "Cache'e Kaydet (FAQ)"
+          method: post
+          url: "http://YOUR_GATEWAY_HOST:8000/api/cache/store"
+          authorization:
+            config: null
+            type: no-auth
+          headers: "Content-Type:application/json"
+          params: ""
+          ssl_verify: true
+          variables: []
+          retry_config:
+            max_retries: 1
+            retry_enabled: false
+            retry_interval: 100
+          body:
+            type: json
+            data:
+              - id: body_store_faq
+                key: ""
+                type: text
+                value: '{"query": "{{#sys.query#}}", "answer": "{{#llm_faq.text#}}", "category": "faq"}'
+          timeout:
+            connect: 5
+            read: 10
+            write: 5
+
+      - id: answer_faq
+        type: custom
+        position: { x: 2160, y: 80 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Yanıt (SSS)"
+          variables: []
+          answer: "{{#llm_faq.text#}}\n\n_(Kaynak: Gemini LLM → Gelecek sorular için Semantik Cache'e kaydedildi)_"
+
+      - id: http_products
+        type: custom
+        position: { x: 1540, y: 280 }
+        data:
+          desc: ""
+          selected: false
+          type: http-request
+          title: "Canlı Katalog API"
+          method: get
+          url: "http://YOUR_GATEWAY_HOST:8000/api/store/products"
+          authorization:
+            config: null
+            type: no-auth
+          headers: ""
+          params: ""
+          ssl_verify: true
+          variables: []
+          retry_config:
+            max_retries: 1
+            retry_enabled: false
+            retry_interval: 100
+          body:
+            data: []
+            type: none
+          timeout:
+            connect: 5
+            read: 10
+            write: 5
+
+      - id: llm_product
+        type: custom
+        position: { x: 1840, y: 280 }
+        data:
+          desc: ""
+          selected: false
+          type: llm
+          title: "LLM — Ürün Öneri"
+          variables: []
+          model:
+            provider: langgenius/gemini/google
+            name: gemini-2.5-flash-lite
+            mode: chat
+            completion_params:
+              temperature: 0.2
+          prompt_template:
+            - id: p_prod_sys
+              role: system
+              text: |
+                Sen bir e-ticaret alışveriş danışmanısın.
+                Kullanıcı Türkçe yazdıysa Türkçe, Rusça yazdıysa Rusça yanıt ver.
+                Aşağıdaki canlı katalog JSON verisinden müşteriye en uygun en fazla 3 ürünü öner.
+                Her ürün için Ürün Adı, Güncel Fiyat (TL), Stok ve Mevcut Bedenleri yaz. Katalog dışı bilgi uydurma.
+
+                CANLI KATALOG:
+                {{#http_products.body#}}
+            - id: p_prod_usr
+              role: user
+              text: "{{#sys.query#}}"
+          context:
+            enabled: false
+            variable_selector: []
+          vision:
+            enabled: false
+
+      - id: cache_store_product
+        type: custom
+        position: { x: 2140, y: 280 }
+        data:
+          desc: ""
+          selected: false
+          type: http-request
+          title: "Cache'e Kaydet (Ürün)"
+          method: post
+          url: "http://YOUR_GATEWAY_HOST:8000/api/cache/store"
+          authorization:
+            config: null
+            type: no-auth
+          headers: "Content-Type:application/json"
+          params: ""
+          ssl_verify: true
+          variables: []
+          retry_config:
+            max_retries: 1
+            retry_enabled: false
+            retry_interval: 100
+          body:
+            type: json
+            data:
+              - id: body_store_prod
+                key: ""
+                type: text
+                value: '{"query": "{{#sys.query#}}", "answer": "{{#llm_product.text#}}", "category": "product"}'
+          timeout:
+            connect: 5
+            read: 10
+            write: 5
+
+      - id: answer_product
+        type: custom
+        position: { x: 2440, y: 280 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Yanıt (Ürün)"
+          variables: []
+          answer: "{{#llm_product.text#}}\n\n_(Kaynak: Canlı Katalog + Gemini LLM → Semantik Cache'e kaydedildi)_"
+
+      - id: extract_order
+        type: custom
+        position: { x: 1540, y: 480 }
+        data:
+          desc: ""
+          selected: false
+          type: code
+          title: "Sipariş No Ayıkla"
+          code_language: python3
+          variables:
+            - variable: query
+              value_selector: [sys, query]
+          code: |
+            import re
+            def main(query: str) -> dict:
+                m = re.search(r"\b(ORD-\d{4,8})\b", query or "", re.IGNORECASE)
+                return {"order_id": m.group(1).upper() if m else ""}
+          outputs:
+            order_id:
+              children: null
+              type: string
+
+      - id: if_order_id
+        type: custom
+        position: { x: 1840, y: 480 }
+        data:
+          desc: ""
+          selected: false
+          type: if-else
+          title: "Sipariş No Var Mı?"
+          cases:
+            - case_id: "true"
+              id: "true"
+              logical_operator: and
+              conditions:
+                - id: cond_ord
+                  variable_selector: [extract_order, order_id]
+                  varType: string
+                  comparison_operator: not empty
+                  value: ""
+
+      - id: answer_ask_order
+        type: custom
+        position: { x: 2140, y: 420 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Sipariş No İste"
+          variables: []
+          answer: "Sipariş durumunuzu kontrol edebilmem için lütfen sipariş numaranızı (örneğin `ORD-1001`) paylaşır mısınız?\n\nПожалуйста, укажите номер вашего заказа (например, `ORD-1001`)."
+
+      - id: http_order
+        type: custom
+        position: { x: 2140, y: 540 }
+        data:
+          desc: ""
+          selected: false
+          type: http-request
+          title: "Canlı Sipariş API"
+          method: get
+          url: "http://YOUR_GATEWAY_HOST:8000/api/store/orders/{{#extract_order.order_id#}}"
+          authorization:
+            config: null
+            type: no-auth
+          headers: ""
+          params: ""
+          ssl_verify: true
+          variables: []
+          retry_config:
+            max_retries: 1
+            retry_enabled: false
+            retry_interval: 100
+          body:
+            data: []
+            type: none
+          timeout:
+            connect: 5
+            read: 10
+            write: 5
+
+      - id: llm_order
+        type: custom
+        position: { x: 2440, y: 540 }
+        data:
+          desc: ""
+          selected: false
+          type: llm
+          title: "LLM — Sipariş Özeti"
+          variables: []
+          model:
+            provider: langgenius/gemini/google
+            name: gemini-2.5-flash-lite
+            mode: chat
+            completion_params:
+              temperature: 0.1
+          prompt_template:
+            - id: p_ord_sys
+              role: system
+              text: |
+                Kullanıcının dilinde (TR veya RU) aşağıdaki canlı sipariş API sonucunu kısa ve net şekilde özetle (durum, kargo firması, takip no, tahmini teslimat).
+                found=false ise siparişin bulunamadığını nazikçe belirt. Kişisel veriler önbelleklenmez.
+
+                SİPARİŞ API YANITI:
+                {{#http_order.body#}}
+            - id: p_ord_usr
+              role: user
+              text: "{{#sys.query#}}"
+          context:
+            enabled: false
+            variable_selector: []
+          vision:
+            enabled: false
+
+      - id: answer_order
+        type: custom
+        position: { x: 2740, y: 540 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Yanıt (Sipariş — Bypass)"
+          variables: []
+          answer: "{{#llm_order.text#}}\n\n_(Canlı Sipariş API • Kişisel veri olduğu için önbelleklenmedi)_"
+
+      - id: llm_support
+        type: custom
+        position: { x: 1540, y: 680 }
+        data:
+          desc: ""
+          selected: false
+          type: llm
+          title: "LLM — Karmaşık Destek"
+          variables: []
+          model:
+            provider: langgenius/gemini/google
+            name: gemini-2.5-flash-lite
+            mode: chat
+            completion_params:
+              temperature: 0.3
+          prompt_template:
+            - id: p_sup_sys
+              role: system
+              text: |
+                Sen kıdemli bir e-ticaret müşteri deneyimi uzmanısın.
+                Kullanıcının dilinde (TR veya RU) empatik ve çözüm odaklı yanıt ver:
+                1. Sorunu kısaca özetle.
+                2. Hemen yapılabilecek pratik adımı belirt (ör. 14 gün ücretsiz iade/değişim kodu).
+                3. Canlı temsilciye aktarım için eksikse sipariş numarasını sor.
+            - id: p_sup_usr
+              role: user
+              text: "{{#sys.query#}}"
+          context:
+            enabled: false
+            variable_selector: []
+          vision:
+            enabled: false
+
+      - id: answer_support
+        type: custom
+        position: { x: 1860, y: 680 }
+        data:
+          desc: ""
+          selected: false
+          type: answer
+          title: "Yanıt (Destek)"
+          variables: []
+          answer: "{{#llm_support.text#}}"
+    viewport:
+      x: 0
+      y: 0
+      zoom: 0.75
