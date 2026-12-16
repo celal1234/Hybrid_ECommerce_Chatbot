@@ -72,6 +72,18 @@ class RuntimeConfigRequest(BaseModel):
     distance_threshold: float | None = Field(default=None, ge=0.01, le=0.6)
 
 
+class CacheLookupRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=1500)
+    turn: int = Field(default=1, ge=1)
+
+
+class CacheStoreRequest(BaseModel):
+    query: str = Field(..., min_length=1, max_length=1500)
+    answer: str = Field(..., min_length=1, max_length=6000)
+    category: str = Field(default="faq")  # faq | product
+    language: str | None = None
+
+
 @app.get("/healthz")
 async def healthz() -> dict[str, Any]:
     redis_ok = cache_store.is_healthy()
@@ -254,6 +266,115 @@ async def chat(req: ChatRequest, response: Response) -> dict[str, Any]:
             "shadow_note": shadow_note,
         },
     }
+
+
+@app.post("/api/cache/lookup")
+async def cache_lookup(req: CacheLookupRequest) -> dict[str, Any]:
+    """
+    Dify Chatflow HTTP Request dugumu icin salt-okunur Semantik Cache arama uc noktasi.
+    Hit donerse Dify LLM'i hic cagirmadan hazir cevabi dogrudan kullaniciya doner.
+    """
+    lang = detect_language(req.query)
+    pii = scan_and_mask_pii(req.query)
+    gate = evaluate_eligibility(
+        text=req.query,
+        turn=req.turn,
+        has_pii=bool(pii.found_types),
+        order_id=pii.order_id,
+    )
+    if not gate.cacheable:
+        return {
+            "hit": False,
+            "cache_status": gate.bypass_reason or "BYPASS",
+            "language": lang,
+            "answer": "",
+            "distance": None,
+            "matched_question": None,
+        }
+
+    exact = cache_store.get_exact(req.query, lang)
+    if exact:
+        return {
+            "hit": True,
+            "cache_status": "EXACT_HIT",
+            "language": lang,
+            "answer": exact.get("answer", ""),
+            "distance": 0.0,
+            "matched_question": req.query,
+        }
+
+    embedding = await get_embedding(req.query)
+    if embedding is None:
+        return {
+            "hit": False,
+            "cache_status": "FAIL_OPEN",
+            "language": lang,
+            "answer": "",
+            "distance": None,
+            "matched_question": None,
+        }
+
+    sem = cache_store.search_semantic(embedding, lang)
+    if sem and sem.distance <= RUNTIME_FLAGS["distance_threshold"]:
+        return {
+            "hit": True,
+            "cache_status": "SEMANTIC_HIT",
+            "language": lang,
+            "answer": sem.payload.get("answer", ""),
+            "distance": round(sem.distance, 4),
+            "matched_question": sem.question,
+        }
+
+    return {
+        "hit": False,
+        "cache_status": "MISS",
+        "language": lang,
+        "answer": "",
+        "distance": round(sem.distance, 4) if sem else None,
+        "matched_question": sem.question if sem else None,
+    }
+
+
+@app.post("/api/cache/store")
+async def cache_store_entry(req: CacheStoreRequest) -> dict[str, Any]:
+    """
+    Dify Chatflow LLM cevabini urettikten sonra gelecek benzer sorular icin
+    Exact + bge-m3 Semantik Cache'e kaydeder.
+    """
+    lang = req.language or detect_language(req.query)
+    ttl = settings.ttl_product_sec if req.category == "product" else settings.ttl_faq_sec
+    payload = {"answer": req.answer, "cards": [], "intent": req.category}
+
+    cache_store.set_exact(req.query, lang, payload, ttl)
+    embedding = await get_embedding(req.query)
+    stored_semantic = False
+    if embedding is not None:
+        cache_store.store_semantic(
+            question=req.query,
+            lang=lang,
+            category=req.category,
+            embedding=embedding,
+            payload=payload,
+            ttl_sec=ttl,
+        )
+        stored_semantic = True
+
+    return {
+        "status": "stored",
+        "language": lang,
+        "category": req.category,
+        "stored_exact": True,
+        "stored_semantic": stored_semantic,
+        "ttl_sec": ttl,
+    }
+
+
+@app.get("/api/store/orders/{order_id}")
+async def get_order(order_id: str, lang: str = "tr") -> dict[str, Any]:
+    card = store.get_order_card(order_id, lang)
+    if not card:
+        return {"found": False, "order_id": order_id}
+    return {"found": True, "order": card}
 
 
 @app.post("/api/cache/invalidate")
