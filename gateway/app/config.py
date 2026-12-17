@@ -32,7 +32,11 @@ class Settings(BaseSettings):
     ttl_product_sec: int = 7200
     ttl_live_sec: int = 300
 
-    invalidate_webhook_token: str = "demo_invalidate_token"
+    # Yonetim uclari (fiyat, cache yazma/temizleme, runtime ayar) icin zorunlu token.
+    # Bos birakilirsa bu uclar tamamen kapali kalir (fail-closed).
+    admin_api_token: str = ""
+    # Harici webhook (ornek: magaza stok/fiyat sistemi) icin yalnizca /api/cache/invalidate.
+    invalidate_webhook_token: str = ""
     cache_version: str = "v1"
 
 

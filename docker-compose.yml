@@ -70,7 +70,8 @@ services:
       TTL_FAQ_SEC: ${TTL_FAQ_SEC:-86400}
       TTL_PRODUCT_SEC: ${TTL_PRODUCT_SEC:-7200}
       TTL_LIVE_SEC: ${TTL_LIVE_SEC:-300}
-      INVALIDATE_WEBHOOK_TOKEN: ${INVALIDATE_WEBHOOK_TOKEN:-demo_invalidate_token}
+      ADMIN_API_TOKEN: ${ADMIN_API_TOKEN:-}
+      INVALIDATE_WEBHOOK_TOKEN: ${INVALIDATE_WEBHOOK_TOKEN:-}
       CACHE_VERSION: ${CACHE_VERSION:-v1}
     depends_on:
       semantic_cache_redis:

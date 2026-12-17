@@ -1,7 +1,8 @@
+import secrets
 import time
 from typing import Any
 
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
@@ -43,6 +44,21 @@ RUNTIME_FLAGS = {
     "enable_llm_cache_verifier": settings.enable_llm_cache_verifier,
     "distance_threshold": settings.semantic_distance_threshold,
 }
+
+
+
+def _token_ok(provided: str | None, expected: str) -> bool:
+    if not expected or provided is None:
+        return False
+    return secrets.compare_digest(provided.encode("utf-8"), expected.encode("utf-8"))
+
+
+async def require_admin(x_admin_token: str | None = Header(default=None)) -> None:
+    """Yonetim uclarini korur: X-Admin-Token basligi ADMIN_API_TOKEN ile eslesmeli."""
+    if not settings.admin_api_token:
+        raise HTTPException(status_code=403, detail="Yönetici API'si kapalı (ADMIN_API_TOKEN ayarlanmamış)")
+    if not _token_ok(x_admin_token, settings.admin_api_token):
+        raise HTTPException(status_code=401, detail="Geçersiz yönetici token")
 
 
 class HistoryItem(BaseModel):
@@ -335,7 +351,7 @@ async def cache_lookup(req: CacheLookupRequest) -> dict[str, Any]:
     }
 
 
-@app.post("/api/cache/store")
+@app.post("/api/cache/store", dependencies=[Depends(require_admin)])
 async def cache_store_entry(req: CacheStoreRequest) -> dict[str, Any]:
     """
     Dify Chatflow LLM cevabini urettikten sonra gelecek benzer sorular icin
@@ -380,10 +396,15 @@ async def get_order(order_id: str, lang: str = "tr") -> dict[str, Any]:
 @app.post("/api/cache/invalidate")
 async def invalidate_cache(
     req: InvalidateRequest,
+    x_admin_token: str | None = Header(default=None),
     x_webhook_token: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    if settings.invalidate_webhook_token and x_webhook_token != settings.invalidate_webhook_token:
-        raise HTTPException(status_code=401, detail="Geçersiz webhook token")
+    # Yonetici token'i VEYA ayri webhook token'i kabul edilir; ikisi de yoksa reddedilir.
+    if not (
+        _token_ok(x_admin_token, settings.admin_api_token)
+        or _token_ok(x_webhook_token, settings.invalidate_webhook_token)
+    ):
+        raise HTTPException(status_code=401, detail="Geçersiz veya eksik token")
     deleted = cache_store.invalidate(category=req.category, lang=req.language)
     return {
         "status": "invalidated",
@@ -398,7 +419,7 @@ async def get_products() -> dict[str, Any]:
     return {"products": store.list_products()}
 
 
-@app.post("/api/store/price")
+@app.post("/api/store/price", dependencies=[Depends(require_admin)])
 async def update_product_price(req: PriceUpdateRequest) -> dict[str, Any]:
     updated = store.update_price(req.sku, req.price_try)
     if not updated:
@@ -413,7 +434,7 @@ async def update_product_price(req: PriceUpdateRequest) -> dict[str, Any]:
     }
 
 
-@app.post("/api/config/runtime")
+@app.post("/api/config/runtime", dependencies=[Depends(require_admin)])
 async def update_runtime_config(req: RuntimeConfigRequest) -> dict[str, Any]:
     if req.shadow_mode is not None:
         RUNTIME_FLAGS["shadow_mode"] = req.shadow_mode

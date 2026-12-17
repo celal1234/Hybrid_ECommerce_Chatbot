@@ -52,6 +52,26 @@ OPENAI_API_KEY=sk-...
 docker compose up -d gateway
 ```
 
+## Yönetici API Güvenliği
+
+Fiyat güncelleme (`/api/store/price`), önbelleğe yazma (`/api/cache/store`), önbellek temizleme (`/api/cache/invalidate`) ve çalışma zamanı ayarı (`/api/config/runtime`) uçları `X-Admin-Token` başlığı ister.
+
+1. Güçlü bir token üretin ve `.env` dosyasına yazın:
+   ```bash
+   openssl rand -hex 32
+   ```
+   ```env
+   ADMIN_API_TOKEN=<üretilen_değer>
+   ```
+2. `ADMIN_API_TOKEN` boş bırakılırsa bu uçlar tamamen kapalı kalır (fail-closed).
+3. Web arayüzündeki mühendislik paneli bu uçları kullanırken token'ı bir kez sorar ve yalnızca o sekmede saklar; token sayfa koduna gömülmez.
+4. Uçtan uca testi çalıştırırken token'ı ortam değişkeniyle verin:
+   ```powershell
+   $env:ADMIN_API_TOKEN="<üretilen_değer>"; python .\scripts\eval_demo.py
+   ```
+5. Dify akışını içe aktardıktan sonra **Ortam Değişkenleri** bölümünde `ADMIN_API_TOKEN` (secret) değerini doldurun ve HTTP düğümlerindeki `YOUR_GATEWAY_HOST` adresini kendi gateway adresinizle değiştirin.
+6. Harici bir sistemin yalnızca önbelleği temizlemesi gerekiyorsa ayrı bir `INVALIDATE_WEBHOOK_TOKEN` tanımlayıp `X-Webhook-Token` başlığıyla kullanabilirsiniz.
+
 ## Opsiyonel Dify Community Edition Entegrasyonu
 
 Dify CE ile kullanmak için `docker-compose.dify.yml` dosyasını Dify'ın `docker/` klasörüne koyup güvenlik sıkılaştırmalarıyla (5003 port kilidi, Weaviate anonim erişim kapalı, iç ağ Ollama) başlatabilir, ardından `.env` içinde `ORCHESTRATOR=dify` ve `DIFY_API_KEY` ayarlayabilirsiniz.

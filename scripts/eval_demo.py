@@ -11,10 +11,12 @@ Test ettikleri:
 """
 
 import json
+import os
 import sys
 import urllib.request
 
 BASE_URL = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"
+ADMIN_API_TOKEN = os.environ.get("ADMIN_API_TOKEN", "")
 
 
 def post_json(path: str, body: dict, headers: dict | None = None) -> dict:
@@ -47,7 +49,9 @@ def main():
     assert_eq("Redis Stack saglikli", health.get("redis_stack"), True)
 
     # 1. Cache temizle
-    inv = post_json("/api/cache/invalidate", {}, {"X-Webhook-Token": "demo_invalidate_token"})
+    if not ADMIN_API_TOKEN:
+        sys.exit("ADMIN_API_TOKEN ortam degiskeni gerekli (.env icindeki deger ile ayni olmali).")
+    inv = post_json("/api/cache/invalidate", {}, {"X-Admin-Token": ADMIN_API_TOKEN})
     print("Cache temizlendi:", inv)
 
     # 2. TR SSS -> MISS -> EXACT_HIT -> SEMANTIC_HIT

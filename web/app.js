@@ -214,37 +214,57 @@ document.querySelectorAll(".chip").forEach((btn) => {
   });
 });
 
-shadowToggle.addEventListener("change", async () => {
-  await fetch("/api/config/runtime", {
+// Yönetim uçları X-Admin-Token ister. Token sayfaya gömülmez: kullanıcıdan istenir
+// ve yalnızca bu sekmenin sessionStorage'ında tutulur.
+function getAdminToken() {
+  let token = "";
+  try { token = sessionStorage.getItem("adminToken") || ""; } catch (e) {}
+  if (!token) {
+    token = (window.prompt("Yönetici token'ı (ADMIN_API_TOKEN):") || "").trim();
+    if (token) { try { sessionStorage.setItem("adminToken", token); } catch (e) {} }
+  }
+  return token;
+}
+
+async function adminPost(path, body) {
+  const token = getAdminToken();
+  if (!token) {
+    showToast("Bu işlem için yönetici token'ı gerekli.");
+    return null;
+  }
+  const res = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ shadow_mode: shadowToggle.checked }),
+    headers: { "Content-Type": "application/json", "X-Admin-Token": token },
+    body: JSON.stringify(body),
   });
+  if (res.status === 401 || res.status === 403) {
+    try { sessionStorage.removeItem("adminToken"); } catch (e) {}
+    showToast("Yönetici token'ı geçersiz veya sunucuda tanımlı değil.");
+    return null;
+  }
+  return res.json();
+}
+
+shadowToggle.addEventListener("change", async () => {
+  const data = await adminPost("/api/config/runtime", { shadow_mode: shadowToggle.checked });
+  if (!data) {
+    shadowToggle.checked = !shadowToggle.checked;
+    return;
+  }
   showToast(`Gölge Modu (Shadow Mode): ${shadowToggle.checked ? "AÇIK" : "KAPALI"}`);
 });
 
 document.getElementById("priceWebhookBtn").addEventListener("click", async () => {
+  const data = await adminPost("/api/store/price", { sku: "SKU-RUN-01", price_try: demoPrice + 100, invalidate_cache: true });
+  if (!data) return;
   demoPrice += 100;
-  const res = await fetch("/api/store/price", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ sku: "SKU-RUN-01", price_try: demoPrice, invalidate_cache: true }),
-  });
-  const data = await res.json();
   showToast(`SKU-RUN-01 yeni fiyat: ${data.product.price_try} TL. Temizlenen önbellek anahtarı: ${data.invalidated_cache_keys}`);
   await fetchMetrics();
 });
 
 document.getElementById("clearCacheBtn").addEventListener("click", async () => {
-  const res = await fetch("/api/cache/invalidate", {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      "X-Webhook-Token": "demo_invalidate_token",
-    },
-    body: JSON.stringify({}),
-  });
-  const data = await res.json();
+  const data = await adminPost("/api/cache/invalidate", {});
+  if (!data) return;
   showToast(`Önbellek temizlendi (${data.deleted_keys} anahtar silindi).`);
   await fetchMetrics();
 });
