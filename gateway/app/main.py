@@ -382,7 +382,7 @@ async def invalidate_cache(
     req: InvalidateRequest,
     x_webhook_token: str | None = Header(default=None),
 ) -> dict[str, Any]:
-    if settings.invalidate_webhook_token and x_webhook_token not in (None, settings.invalidate_webhook_token):
+    if settings.invalidate_webhook_token and x_webhook_token != settings.invalidate_webhook_token:
         raise HTTPException(status_code=401, detail="Geçersiz webhook token")
     deleted = cache_store.invalidate(category=req.category, lang=req.language)
     return {
